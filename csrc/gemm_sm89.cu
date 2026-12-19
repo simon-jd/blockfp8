@@ -179,6 +179,16 @@ Plan heuristic_plan(int M, int N, int K, int num_sms, bool fused) {
   const ConfigEntry& e = entry_of({config, 1, fused});
   int tiles = cdiv(M, e.bm) * cdiv(N, e.bn);
   int k_tiles = cdiv(K, 128);
+  // An untuned, narrow rank-local projection can leave most SMs idle
+  // with 128x128 CTAs. If there are at most two waves and a tile row
+  // fills at most a quarter of the device, quarter the output tile.
+  // Keep K unsplit: the FP32 accumulation and BF16 rounding order stay
+  // identical. The tuned table and the fused-quantization path are intact.
+  if (!fused && config == 0 && cdiv(N, e.bn) <= num_sms / 4 &&
+      tiles <= 2 * num_sms && k_tiles >= 8) {
+    constexpr int narrow = 8;  // CfgM64N64x2, two resident blocks per SM
+    return {narrow, 1, false};
+  }
   int splits = 1;
   if (fused || config != 0) {
     // Enough CTAs that every SM streams weights; at least 4 K tiles each.

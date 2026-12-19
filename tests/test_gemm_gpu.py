@@ -415,3 +415,17 @@ def test_ops_trace_under_torch_compile():
 
     out = torch.compile(f, fullgraph=True)(x, a, sa)
     assert torch.equal(out, f(x, a, sa))
+
+
+@pytest.mark.parametrize("m,n,k", [(96, 3072, 4096), (128, 3072, 4096), (129, 3080, 4112),
+                                   (384, 2048, 4096), (768, 3072, 4096), (65, 2032, 2064)])
+def test_narrow_prefill_keeps_unsplit_accumulation_and_bf16_bits(m, n, k):
+    """Compare rank-local, tail and uneven tile counts with the original plan."""
+    g = _gen(2044)
+    x = torch.randn((m, k), dtype=torch.bfloat16, generator=g, device=DEV)
+    weight = torch.randn((n, k), dtype=torch.bfloat16, generator=g, device=DEV)
+    w, sw = blockfp8.quantize_weights(weight)
+    a, sa = blockfp8.quantize_cuda(x)
+    expected = blockfp8.gemm(a, sa, w, sw, config=0, split_k=1)
+    actual = blockfp8.linear(x, w, sw)
+    assert torch.equal(actual.view(torch.int16), expected.view(torch.int16))
