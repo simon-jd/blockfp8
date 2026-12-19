@@ -39,6 +39,10 @@ Ratio = baseline time / blockfp8 time; for perplexity, the relative change.
 [results/README.md](results/README.md) (every result file, run history),
 [Build and test](#build-and-test).
 
+
+See the [rank-local QKV projection report](PERF_REPORT.md) for the later
+fallback-plan change, all timing samples and the remaining tail regressions.
+
 ## How it works
 
 DeepSeek-V3-style FP8 checkpoints store weights as e4m3 with one scale per
