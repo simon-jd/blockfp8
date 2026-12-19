@@ -32,7 +32,8 @@ def layer(root, index, layer_id, shard, tensor_parallel):
                 tensors.append(tensor.chunk(tensor_parallel, dim=0)[shard])
         return torch.cat(tensors).contiguous().cuda()
 
-    return packed("weight"), packed("weight_scale_inv")
+    # Widen BF16 checkpoint scales exactly to the FP32 kernel format.
+    return packed("weight"), packed("weight_scale_inv").float()
 
 
 def replay(weights, m, seed, profile):
